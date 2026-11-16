@@ -2,6 +2,18 @@
 
 这是 `cliproxy.kanami.top` 使用的后台 API 转发服务。外层目录保存 kanami.top 自己的部署方式；核心代理逻辑放在 `cliproxy/cliproxyapi` submodule，并跟随上游 `router-for-me/CLIProxyAPI`。
 
+当前部署基线为上游 `v8.0.74`，附带本站的已完成响应迟到中断修复（构建版本 `v8.0.74-kanami.1`）。纯上游版本仍会在 HTTP 回退路径对已完成响应的 `response.interrupt` 返回 400，影响同一连接的下一轮请求；升级时保留此修复，并以 `TestResponsesTerminalHTTPInterruptDoesNotPoisonNextCreate` 验证。上游修复覆盖该回归后，再移除本站补丁。
+
+升级已有服务时，应先构建新镜像，再仅替换 API 容器；现有 restart 脚本发现本地镜像后会跳过构建，单独运行它不会更新二进制：
+
+```powershell
+docker image tag kanami-cliproxy:latest kanami-cliproxy:rollback
+docker compose --env-file .env -f docker-compose.yml build --build-arg VERSION=v8.0.74-kanami.1 --build-arg COMMIT=$(git -C cliproxyapi rev-parse --short HEAD) --build-arg BUILD_DATE=$(Get-Date -Format o) cli-proxy-api
+docker compose --env-file .env -f docker-compose.yml up -d --no-deps --no-build --pull never --force-recreate cli-proxy-api
+```
+
+命令在 `cliproxy` 目录运行。构建上下文仅包含源码和启动脚本；本地配置、密钥、备份及运行数据不发送给 Docker builder。替换前另行备份 `config.yaml`，保留原有鉴权数据卷。需要回退时，将回退镜像重新标记为 `kanami-cliproxy:latest`，恢复配置备份，再执行上述 `up` 命令。
+
 ## 目录
 
 - `cliproxyapi/`：CLIProxyAPI 上游 submodule。

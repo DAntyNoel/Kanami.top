@@ -1,0 +1,16 @@
+*
+!Dockerfile
+!start_script.sh
+!cliproxyapi/
+!cliproxyapi/**
+cliproxyapi/.git
+cliproxyapi/.github
+cliproxyapi/.codex
+cliproxyapi/.agents
+cliproxyapi/.worktrees
+cliproxyapi/auths
+cliproxyapi/logs
+cliproxyapi/conv
+cliproxyapi/config.yaml
+cliproxyapi/.env
+cliproxyapi/.env.*

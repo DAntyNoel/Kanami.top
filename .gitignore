@@ -20,6 +20,7 @@ cliproxy/keeper/*
 !cliproxy/keeper/.gitkeep
 cliproxy/auths/
 cliproxy/config.yaml
+cliproxy/config.yaml*.bak
 cliproxy/api-keys.txt
 cliproxy/codex-auth.json
 cliproxy/worker/wrangler.toml
