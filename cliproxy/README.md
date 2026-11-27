@@ -81,6 +81,20 @@ docker compose --env-file .env -f docker-compose.yml up -d --build
 
 `.env`、`config.yaml`、`secrets/*`、真实 API key、OAuth auth JSON 和运行日志都不提交。
 
+CLIProxy Tunnel 同时运行两个连接器：原 `cloudflared` 使用 HTTP/2（TCP 7844），`cloudflared-quic` 使用 QUIC（UDP 7844）。两者加入同一个 Tunnel、访问同一个源站，Cloudflare 会分配真实请求，不是冷备。新增连接器只覆盖 CLIProxy，不改变 Usage Keeper 或 BridgeDealer。
+
+在现有实例上仅添加 QUIC 连接器，避免重建 API 或原 HTTP/2 连接器：
+
+```powershell
+docker compose --env-file .env -f docker-compose.yml config --quiet
+docker compose --env-file .env -f docker-compose.yml up -d --no-deps --no-build --pull never cloudflared-quic
+curl.exe --noproxy '*' http://127.0.0.1:12716/ready
+```
+
+`/ready` 返回 200 表示至少一条边缘连接已注册；本机 `http://127.0.0.1:12716/metrics` 的 `cloudflared_tunnel_ha_connections` 可检查连接数量，公网请求还需单独验证。诊断端口只绑定本机，不在公网开放。日志应出现 `Registered tunnel connection` 和 `protocol=quic`。回退时运行 `docker compose --env-file .env -f docker-compose.yml stop cloudflared-quic` 即可停止新增连接器，原 HTTP/2 连接器继续运行。
+
+协议冗余可缓解只影响 TCP 长连接的故障，无法保证整条 WLAN、网关或外网中断时仍然可用。需要覆盖这些故障时，应在独立网络部署能访问同一源站的连接器；重启 API 或 Tunnel 不能消除共用网络故障。
+
 Render 这类需要每次启动从环境变量重建配置的部署，保持 `CONFIG_OVERWRITE=true` 或不设置该变量即可继续使用旧的覆写行为；本地 compose 默认设置为 `CONFIG_OVERWRITE=false`。
 
 如果构建时卡在 `failed to fetch anonymous token` 或 `i/o timeout`，说明 Docker Hub 基础镜像拉取失败。可以在 `cliproxy/.env` 中临时启用镜像源：
